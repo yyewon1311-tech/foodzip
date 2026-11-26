@@ -45,6 +45,31 @@ test('real endpoints require authenticated owner and reject cross-origin changes
   const req = new Request('https://lunch.test/api/settings', { method:'PUT', headers:{origin:'https://evil.test'}, body:'{}' });
   assert.equal((await handleApi(req, { DB: d1() }, {userId:'owner'})).status, 403);
 });
+test('public visitors can search an origin without signing in or saving a profile',async()=>{
+ const db=d1();let calls=0;
+ const response=await handleApi(request('places','POST',{query:'동대입구역'}),{DB:db,KAKAO_REST_API_KEY:'test-key'},
+ {fetcher:async()=>{calls++;return Response.json({documents:[{id:'station',place_name:'동대입구역',x:'127.0053',y:'37.5591'}]});}});
+ assert.equal(response.status,200);assert.equal((await response.json()).places[0].name,'동대입구역');assert.equal(calls,1);
+ assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM profiles').get().n,0);
+});
+test('anonymous visitors can get walking recommendations while account endpoints stay protected',async()=>{
+ const profile={...realTestProfile(),recommendationMode:'walking',budget:null};
+ const response=await handleApi(request('recommend','POST',{profile,origin:profile.origin}),
+ {GOOGLE_PLACES_API_KEY:'google',KAKAO_REST_API_KEY:'kakao'},
+ {fetcher:async(url)=>{
+  if(String(url).includes('places.googleapis.com'))return Response.json({places:[{id:'g1',displayName:{text:'식당'},location:{latitude:37.559,longitude:127.005}}]});
+  if(String(url).includes('/category'))return Response.json({documents:[]});
+  return Response.json({status:'OK',route:{properties:{totalTime:300,totalDistance:350}}});
+ }});
+ assert.equal(response.status,200);assert.equal((await response.json()).restaurants[0].walkDistanceMeters,350);
+ for(const path of ['push/identity','notifications','reservations'])assert.equal((await handleApi(request(path))).status,401);
+});
+test('public lookups keep origin and coordinate validation',async()=>{
+ const external=new Request('https://lunch.test/api/places',{method:'POST',headers:{origin:'https://elsewhere.test'},body:JSON.stringify({query:'서울역'})});
+ assert.equal((await handleApi(external,{KAKAO_REST_API_KEY:'test'})).status,403);
+ const response=await handleApi(request('recommend','POST',{profile:{...realTestProfile(),recommendationMode:'walking'},origin:{lat:91,lng:127}}));
+ assert.equal(response.status,400);assert.equal((await response.json()).code,'INVALID_ORIGIN');
+});
 test('demo profile cannot mutate live settings, notifications or reservations', async () => {
   const db = d1();
   for (const [path,method] of [['settings','PUT'],['notifications','PUT'],['notifications/test','POST'],['reservations','POST']]) {
