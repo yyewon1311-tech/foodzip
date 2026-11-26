@@ -1,0 +1,4 @@
+self.addEventListener("install",()=>self.skipWaiting());
+self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
+self.addEventListener("push",event=>{let data={};try{data=event.data?.json()||{};}catch{}event.waitUntil(self.registration.showNotification(data.title||"한끼의 여유",{body:data.body||"내 취향에 맞는 점심을 찾아볼까요?",icon:"/icon.svg",tag:data.tag||"honbap-lunch",data:{url:"/?from=notification"}}));});
+self.addEventListener("notificationclick",event=>{event.notification.close();const url=new URL("/?from=notification",self.location.origin).href;event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(async clients=>{for(const c of clients)if(new URL(c.url).origin===self.location.origin){await c.navigate(url);return c.focus();}return self.clients.openWindow(url);}));});
