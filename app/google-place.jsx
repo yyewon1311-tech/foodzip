@@ -19,9 +19,9 @@ export default function GooglePlace({placeId,browserKey}){
   const req=document.createElement('gmp-place-details-place-request');req.setAttribute('place',placeId);
   detail.append(req);
   for(const tag of ['gmp-place-name','gmp-place-rating','gmp-place-opening-hours','gmp-place-reviews'])detail.append(document.createElement(tag));
-  detail.addEventListener('gmp-error',()=>setError('구글 상세 정보 표시를 확인하지 못했어요. API 설정을 확인해 주세요.'));
+  detail.addEventListener('gmp-error',()=>setError('구글 상세 카드가 연결되지 않았어요. Google Cloud에서 Places UI Kit API 활성화와 웹 키의 API·사이트 제한을 확인해 주세요. 식당 검색 API와는 별도 설정이에요.'));
   host.current.replaceChildren(detail);
  }).catch(()=>setError('구글 정보 연결이 필요해요.'));
  return()=>{alive=false;};},[placeId,browserKey]);
- return <section aria-label="Google Maps 식당 정보"><div ref={host}/>{error&&<p role="status">{error}</p>}</section>;
+ return <section aria-label="Google Maps 식당 정보"><div ref={host}/>{error&&<p role="status">{error} <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener noreferrer">Google Cloud API 설정 열기</a></p>}</section>;
 }

@@ -28,7 +28,7 @@ test('origin search uses exact Kakao keyword fields with secret only in Authoriz
     assert.equal(parsed.searchParams.get('query'), '동대입구역');
     assert.ok(!url.includes(KEY));
     assert.equal(options.headers.Authorization, `KakaoAK ${KEY}`);
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.ok(options.signal instanceof AbortSignal);
     return Response.json({ documents: [PLACE] });
   });

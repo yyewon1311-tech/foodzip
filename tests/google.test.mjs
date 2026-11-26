@@ -22,3 +22,10 @@ test('low Google rating is a hard exclusion, unknown rating is pending',()=>{
 test('all three Kakao travel modes use explicit origin and destination',()=>{
  for(const mode of ['walk','traffic','car'])assert.ok(kakaoDirections(demoProfile().origin,DEMO_RESTAURANTS[0],mode).includes(`/by/${mode}/`));
 });
+test('Worker compatible redirect handling rejects a redirect without forwarding credentials',async()=>{
+ let calls=0;
+ await assert.rejects(()=>googleRestaurants({lat:37.5,lng:127},'test-key',async(url,options)=>{
+  calls++;assert.equal(options.redirect,'manual');return new Response('',{status:302,headers:{location:'https://untrusted.invalid/'}});
+ }),{code:'GOOGLE_UNAVAILABLE'});
+ assert.equal(calls,1);
+});
