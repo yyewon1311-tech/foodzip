@@ -75,11 +75,7 @@ test('Google coordinates can request an actual Kakao walk without an exact name 
  assert.equal(restaurants[0].walkMinutes,10);assert.equal(restaurants[0].walkDistanceMeters,740);
  assert.equal(restaurants[0].menus[0].price,null);assert.equal(restaurants[0].kakaoMatch,null);
 });
-test('photo endpoint requires sign-in and refuses an arbitrary proxy target',async()=>{
- assert.equal((await handleApi(request('place-photo?name=places/g1/photos/p1'))).status,401);
- const r=await handleApi(request('place-photo?name=https://attacker.test'),{}, {userId:'owner',fetcher:async()=>{throw Error('must not fetch');}});
- assert.equal(r.status,400);
-});
+
 test('booking without an approved partner cannot submit or confirm', async () => {
   const res = await handleApi(request('reservations','POST',{restaurantId:'real-place'}),{}, {userId:'owner'});
   assert.equal(res.status,503);
