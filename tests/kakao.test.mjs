@@ -91,6 +91,7 @@ test('walking request uses longitude/latitude and seconds without rounding a 15-
     return Response.json({ status: 'OK', route: { properties: { totalTime: 901, totalDistance: 1100 } } });
   });
   assert.equal(result.minutes, 901 / 60);
+  assert.equal(result.distanceMeters,1100);
   assert.ok(result.minutes > 15);
   assert.equal(result.verified, true);
   assert.match(result.source, /카카오맵/);

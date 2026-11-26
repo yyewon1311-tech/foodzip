@@ -60,6 +60,26 @@ test('place lookup without key is explicit and never sends an upstream request',
   const res = await handleApi(request('places','POST',{query:'동대입구역'}),{},{userId:'owner',fetcher:async()=>{calls++;}});
   assert.equal(res.status,503); assert.equal(calls,0);
 });
+test('Google coordinates can request an actual Kakao walk without an exact name match',async()=>{
+ let walks=0;
+ const response=await handleApi(request('recommend','POST',{profile:realTestProfile(),origin:demoProfile().origin}),
+ {GOOGLE_PLACES_API_KEY:'google',GOOGLE_MAPS_BROWSER_KEY:'browser',KAKAO_REST_API_KEY:'kakao'},
+ {userId:'owner',fetcher:async(url,options)=>{
+  const u=new URL(url);
+  if(u.hostname==='places.googleapis.com')return Response.json({places:[{id:'g1',displayName:{text:'다른 표기의 식당'},location:{latitude:37.558,longitude:127.006}}]});
+  if(u.pathname.includes('/category'))return Response.json({documents:[]});
+  assert.equal(u.pathname,'/v2/routing/walk');assert.equal(u.searchParams.get('end_y'),'37.558');walks++;
+  return Response.json({status:'OK',route:{properties:{totalTime:600,totalDistance:740}}});
+ }});
+ assert.equal(response.status,200);const {restaurants}=await response.json();assert.equal(walks,1);
+ assert.equal(restaurants[0].walkMinutes,10);assert.equal(restaurants[0].walkDistanceMeters,740);
+ assert.equal(restaurants[0].menus[0].price,null);assert.equal(restaurants[0].kakaoMatch,null);
+});
+test('photo endpoint requires sign-in and refuses an arbitrary proxy target',async()=>{
+ assert.equal((await handleApi(request('place-photo?name=places/g1/photos/p1'))).status,401);
+ const r=await handleApi(request('place-photo?name=https://attacker.test'),{}, {userId:'owner',fetcher:async()=>{throw Error('must not fetch');}});
+ assert.equal(r.status,400);
+});
 test('booking without an approved partner cannot submit or confirm', async () => {
   const res = await handleApi(request('reservations','POST',{restaurantId:'real-place'}),{}, {userId:'owner'});
   assert.equal(res.status,503);
