@@ -70,6 +70,21 @@ test('public lookups keep origin and coordinate validation',async()=>{
  const response=await handleApi(request('recommend','POST',{profile:{...realTestProfile(),recommendationMode:'walking'},origin:{lat:91,lng:127}}));
  assert.equal(response.status,400);assert.equal((await response.json()).code,'INVALID_ORIGIN');
 });
+test('anonymous transit recommendations return actual public-traffic fields without walking estimates',async()=>{
+ const profile={...realTestProfile(),recommendationMode:'walking',travelMode:'traffic',maxTransitMinutes:45};
+ const paths=[];
+ const response=await handleApi(request('recommend','POST',{profile,origin:profile.origin}),{GOOGLE_PLACES_API_KEY:'google',KAKAO_REST_API_KEY:'kakao'},
+ {fetcher:async(url,options)=>{
+  const parsed=new URL(url);paths.push(parsed.pathname);
+  if(parsed.hostname==='places.googleapis.com')return Response.json({places:[{id:'g1',displayName:{text:'한식집'},location:{latitude:37.55,longitude:127.01},rating:4.3,types:['korean_restaurant']}]});
+  if(parsed.pathname.includes('/category'))return Response.json({documents:[]});
+  assert.equal(parsed.pathname,'/v2/routing/publictraffic');
+  return Response.json({status:'OK',routes:[{properties:{type:'BUS',totalTime:1200,totalDistance:3200,transfers:1}}]});
+ }});
+ assert.equal(response.status,200);const data=await response.json();const r=data.restaurants[0];
+ assert.equal(data.travelMode,'traffic');assert.equal(r.transitMinutes,20);assert.equal(r.transitDistanceMeters,3200);assert.equal(r.transitTransfers,1);assert.equal(r.transitEvidence.verified,true);
+ assert.equal(r.walkMinutes,undefined);assert.ok(!paths.includes('/v2/routing/walk'));
+});
 test('demo profile cannot mutate live settings, notifications or reservations', async () => {
   const db = d1();
   for (const [path,method] of [['settings','PUT'],['notifications','PUT'],['notifications/test','POST'],['reservations','POST']]) {

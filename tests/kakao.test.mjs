@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchWalk, searchOrigins, searchRestaurants } from '../lib/server/kakao.mjs';
+import { fetchWalk, fetchTransit, searchOrigins, searchRestaurants } from '../lib/server/kakao.mjs';
 
 const KEY = 'TEST_ONLY_KAKAO_CREDENTIAL';
 const ORIGIN = { lat: 37.559034, lng: 127.005925 };
@@ -16,6 +16,7 @@ test('all Kakao calls fail before fetching when no server key is configured', as
     () => searchOrigins('동대입구역', '', fetcher),
     () => searchRestaurants(ORIGIN, undefined, fetcher),
     () => fetchWalk(ORIGIN, DESTINATION, '  ', fetcher),
+    () => fetchTransit(ORIGIN, DESTINATION, '', fetcher),
   ]) await assert.rejects(call, { code: 'NOT_CONFIGURED' });
   assert.equal(calls, 0);
 });
@@ -149,4 +150,25 @@ test('invalid queries and coordinates do not produce provider requests', async (
   await assert.rejects(() => searchRestaurants({ lat: 91, lng: 127 }, KEY, fetcher), { code: 'INVALID_COORDINATES' });
   await assert.rejects(() => fetchWalk(ORIGIN, { lat: 37, lng: NaN }, KEY, fetcher), { code: 'INVALID_COORDINATES' });
   assert.equal(calls, 0);
+});
+
+test('transit uses the official publictraffic endpoint and fastest actual route',async()=>{
+ const result=await fetchTransit(ORIGIN,DESTINATION,KEY,async(url,options)=>{
+  const parsed=new URL(url);assert.equal(parsed.pathname,'/v2/routing/publictraffic');assert.equal(parsed.searchParams.get('start_x'),String(ORIGIN.lng));
+  assert.equal(parsed.searchParams.get('end_y'),String(DESTINATION.lat));assert.equal(parsed.searchParams.get('input_coord'),'WGS84');
+  assert.equal(options.headers.Authorization,`KakaoAK ${KEY}`);assert.equal(options.redirect,'manual');
+  return Response.json({status:'OK',routes:[
+   {properties:{type:'BUS',totalTime:1200,totalDistance:3500,transfers:0}},
+   {properties:{type:'SUBWAY',totalTime:901,totalDistance:4100,transfers:1}},
+   {properties:{type:'WALKING',totalTime:200,totalDistance:100}},
+  ]});
+ });
+ assert.equal(result.minutes,901/60);assert.equal(result.distanceMeters,4100);assert.equal(result.type,'SUBWAY');assert.equal(result.transfers,1);assert.equal(result.verified,true);
+ assert.match(result.source,/대중교통/);
+});
+
+test('unavailable or malformed transit routes never become estimated times',async()=>{
+ const replies=[{status:'NO_RESULTS'},{status:'OK',routes:[]},{status:'OK',routes:[{properties:{type:'BUS',totalTime:'300',totalDistance:200}}]},
+  {status:'OK',routes:[{properties:{type:'BUS',totalTime:300,totalDistance:-1}}]}];
+ for(const reply of replies){const result=await fetchTransit(ORIGIN,DESTINATION,KEY,async()=>Response.json(reply));assert.equal(result.verified,false);assert.equal(result.minutes,null);assert.equal(result.distanceMeters,null);}
 });

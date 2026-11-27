@@ -11,7 +11,7 @@ test('walking maximum and missing route remain enforced without filling ten slot
  const result=rankMenus([place('within',300),place('too-long',500,16),{...place('unknown',10),walkEvidence:{verified:false}}],profile);
  assert.equal(result.eligible.length,1);assert.equal(result.excluded[0].restaurant.id,'too-long');assert.equal(result.pending[0].restaurant.id,'unknown');
 });
-test('walking mode returns no more than ten unique places and isolates demo records',()=>{
- const places=Array.from({length:14},(_,i)=>place(String(i),i*100));places.push({...place('demo',1),demo:true});
- const result=rankMenus(places,profile);assert.equal(result.eligible.length,10);assert.equal(result.pending[0].restaurant.id,'demo');
+test('walking mode returns no more than thirty unique places and isolates demo records',()=>{
+ const places=Array.from({length:34},(_,i)=>place(String(i),i*100));places.push({...place('demo',1),demo:true},place('0',1));
+ const result=rankMenus(places,profile);assert.equal(result.eligible.length,30);assert.equal(result.allEligibleCount,34);assert.equal(result.pending[0].restaurant.id,'demo');
 });
